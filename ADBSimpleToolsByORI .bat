@@ -1,17 +1,31 @@
 @echo off
 chcp 437 > nul
-start /min KeepScreenOn.bat
 color 0F
-mode con: cols=105
 
-REM --- ANSI escape character for terminal colors (one PowerShell call at startup) ---
-for /F "delims=" %%a in ('powershell -nop -c "[char]27"') do set "ESC=%%a"
+REM ============================================================================
+REM   Force a fixed 105 x 42 window. Different Windows console hosts respect
+REM   different APIs, so we try all three:
+REM     1. PowerShell $Host.UI.RawUI  - works on legacy conhost.exe
+REM     2. ANSI escape \e[8;rows;cols;t - works on Windows Terminal (WT)
+REM     3. mode con cols=N lines=N    - last-resort fallback
+REM ============================================================================
+for /F "delims=" %%a in ('powershell -nop -c "$h=$Host.UI.RawUI; try { $h.WindowSize=New-Object Management.Automation.Host.Size(40,10) } catch {}; try { $h.BufferSize=New-Object Management.Automation.Host.Size(105,1000) } catch {}; try { $h.WindowSize=New-Object Management.Automation.Host.Size(105,42) } catch {}; [char]27"') do set "ESC=%%a"
 set "C_RESET=%ESC%[0m"
 set "C_CYAN=%ESC%[96m"
 set "C_RED=%ESC%[91m"
 set "C_GREEN=%ESC%[92m"
 set "C_YEL=%ESC%[93m"
 set "C_DIM=%ESC%[90m"
+
+REM ANSI resize for Windows Terminal
+<nul set /p "=%ESC%[8;42;105t"
+REM mode con as the last-resort fallback
+mode con: cols=105 lines=42 >nul 2>&1
+cls
+
+REM --- Background screen-keep-alive. Using /b (not /min) attaches it to this
+REM     console so it dies automatically when the main window is closed. ---
+start "" /b cmd /c "KeepScreenOn.bat >nul 2>&1"
 
 :ADB_INSTALLATION
 if exist "C:\adb\adb.exe" goto :CHECK_PATH
@@ -74,6 +88,7 @@ set PP==PP
 set AA==AA
 set PackageName=
 :MAIN_MENU
+call :GET_DEVICE_INFO
 cls
 mode con: cols=105
 set "CHOOSE=_"
@@ -81,6 +96,11 @@ echo.
 echo  %C_CYAN%================================================================================%C_RESET%
 echo                           ADB Simple Tools  -  by ORI
 echo  %C_CYAN%================================================================================%C_RESET%
+echo.
+if "!DEV_STATE!"=="connected"    echo   Device:  %C_GREEN%!DEV_MODEL!%C_RESET%  -  Android !DEV_VER!  -  !DEV_BATTERY!%%  -  !DEV_TRANSPORT!
+if "!DEV_STATE!"=="unauthorized" echo   Device:  %C_YEL%!DEV_SERIAL!%C_RESET%  %C_DIM%[unauthorized - check the device screen]%C_RESET%
+if "!DEV_STATE!"=="offline"      echo   Device:  %C_YEL%!DEV_SERIAL!%C_RESET%  %C_DIM%[offline]%C_RESET%
+if "!DEV_STATE!"=="none"         echo   Device:  %C_DIM%no device connected%C_RESET%
 echo.
 echo   %C_CYAN%WI-FI%C_RESET%
 echo     00    Connect to a device over Wi-Fi
@@ -874,3 +894,54 @@ echo.
 echo   %C_GREEN%--- DONE ---%C_RESET%
 echo.
 goto :MAIN_MENU
+
+
+REM ============================================================================
+REM   :GET_DEVICE_INFO
+REM   Populates DEV_STATE, DEV_MODEL, DEV_VER, DEV_BATTERY, DEV_TRANSPORT,
+REM   DEV_SERIAL based on the currently attached device (if any).
+REM   DEV_STATE values:  connected | unauthorized | offline | none
+REM ============================================================================
+:GET_DEVICE_INFO
+set "DEV_STATE=none"
+set "DEV_MODEL="
+set "DEV_VER="
+set "DEV_BATTERY=?"
+set "DEV_TRANSPORT="
+set "DEV_SERIAL="
+
+for /f "skip=1 tokens=1,2" %%a in ('adb devices 2^>nul') do (
+	if "%%b"=="device" (
+		set "DEV_SERIAL=%%a"
+		set "DEV_STATE=connected"
+	)
+	if "%%b"=="unauthorized" (
+		set "DEV_SERIAL=%%a"
+		set "DEV_STATE=unauthorized"
+	)
+	if "%%b"=="offline" (
+		set "DEV_SERIAL=%%a"
+		set "DEV_STATE=offline"
+	)
+)
+
+if not "!DEV_STATE!"=="connected" exit /b
+
+echo !DEV_SERIAL! | findstr /C:":" >nul
+if not errorlevel 1 ( set "DEV_TRANSPORT=Wi-Fi" ) else ( set "DEV_TRANSPORT=USB" )
+
+for /f "delims=" %%a in ('adb shell getprop ro.product.model 2^>nul') do set "DEV_MODEL=%%a"
+for /f "delims=" %%a in ('adb shell getprop ro.build.version.release 2^>nul') do set "DEV_VER=%%a"
+
+REM Battery: try sysfs first (clean integer), fall back to dumpsys with literal match
+for /f "delims=" %%a in ('adb shell cat /sys/class/power_supply/battery/capacity 2^>nul') do set "DEV_BATTERY=%%a"
+if "!DEV_BATTERY!"=="?" (
+	for /f "tokens=2 delims=:" %%a in ('adb shell dumpsys battery 2^>nul ^| findstr /B /C:"  level: "') do (
+		if "!DEV_BATTERY!"=="?" set "DEV_BATTERY=%%a"
+	)
+)
+REM Strip leading whitespace and any decimal part (e.g. "100.000" -> "100", " 95" -> "95")
+if defined DEV_BATTERY for /f "tokens=1 delims=." %%a in ("!DEV_BATTERY!") do set "DEV_BATTERY=%%a"
+if defined DEV_BATTERY for /f "tokens=*" %%a in ("!DEV_BATTERY!") do set "DEV_BATTERY=%%a"
+
+exit /b
