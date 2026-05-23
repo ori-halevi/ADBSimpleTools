@@ -1,0 +1,71 @@
+# =============================================================================
+# Android Platform Tools binaries
+# -----------------------------------------------------------------------------
+# All of the files below are part of Google's official Android Platform Tools
+# bundle, available at:
+#     https://developer.android.com/tools/releases/platform-tools
+# Download the ZIP for your OS, extract it, and place this script next to
+# adb.exe inside the extracted "platform-tools" folder. The script will
+# install everything to C:\adb on first run.
+#
+# Note: every file listed here ships INSIDE the standard platform-tools
+# download. You do NOT need to source any of them separately.
+# =============================================================================
+adb.exe
+fastboot.exe
+sqlite3.exe
+hprof-conv.exe
+etc1tool.exe
+mke2fs.exe
+mke2fs.conf
+make_f2fs.exe
+make_f2fs_casefold.exe
+AdbWinApi.dll
+AdbWinUsbApi.dll
+libwinpthread-1.dll
+NOTICE.txt
+source.properties
+
+# =============================================================================
+# Runtime output folders created by the script
+# -----------------------------------------------------------------------------
+# These can contain PRIVATE data pulled from a user's Android device:
+# screenshots, screen recordings, files, full /system dumps, app logs, etc.
+# Never commit them.
+# =============================================================================
+PIC/
+VIDEO/
+PULLD_OUT/
+SYSTEMDUMP/
+MoreInfo/
+APP_LOGS/
+
+# =============================================================================
+# Temporary files written during script execution
+# =============================================================================
+Wi-Fiis.txt
+N.txt
+capacity
+health
+status
+technology
+
+# =============================================================================
+# Third-party scripts not maintained in this repo
+# -----------------------------------------------------------------------------
+# Android_Device_System_Information.bat was created by mattlgroff
+# (see https://www.batakang.com/) and is bundled locally for convenience only.
+# It is not part of this project and is not redistributed via this repo.
+# =============================================================================
+Android_Device_System_Information.bat
+
+# =============================================================================
+# IDE / OS specific
+# =============================================================================
+.vscode/
+.idea/
+*.lnk
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
